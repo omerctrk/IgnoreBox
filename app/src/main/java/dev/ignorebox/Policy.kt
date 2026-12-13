@@ -1,0 +1,116 @@
+package dev.ignorebox
+
+const val YOUTUBE = "com.google.android.youtube"
+enum class Screen { SHORTS, HOME, UNKNOWN, OTHER_APP }
+enum class Action { CLICK_HOME, CHECK_AGAIN, COUNT, STOP }
+
+interface Adapter {
+    val packageName: String
+    val rule: String
+    fun classify(signals: Signals): Screen
+}
+
+// Observed on YouTube 21.47.483. Tab labels are trusted only inside pivot_bar.
+class Signals {
+    var home = false
+    var homeSelected = false
+    var homeFeed = false
+    var shortsSelected = false
+    var shortsTab = false
+    var reelRoot = false
+    var reelPage = false
+    var player = false
+    var watch = false
+    private val actions = mutableSetOf<String>()
+
+    fun add(id: String, label: String, selected: Boolean, inBar: Boolean = false): Boolean {
+        val name = id.substringAfterLast('/').lowercase()
+        if (name == "home_tabs_bar" || name == "youtube_logo") homeFeed = true
+        if (name == "reel_watch_fragment_root") reelRoot = true
+        if (name == "reel_player_page_container" || name == "reel_watch_player" ||
+            name == "reel_recycler") reelPage = true
+        if (name.contains("reel_watch") || name.contains("shorts_player") ||
+            name.contains("reel_player")) player = true
+        if (name == "watch_metadata" || name == "watch_description") watch = true
+        val text = label.trim().lowercase().replace("i\u0307", "i")
+        if (inBar) when (text) {
+            "ana sayfa", "anasayfa", "home" -> {
+                home = true
+                homeSelected = homeSelected || selected
+                return true
+            }
+            "shorts" -> {
+                shortsTab = true
+                shortsSelected = shortsSelected || selected
+            }
+        }
+        when {
+            text.startsWith("dislike") || text.startsWith("beğenme") -> actions.add("dislike")
+            text.startsWith("like") || text.startsWith("beğen") -> actions.add("like")
+            text.startsWith("comment") || text.startsWith("yorum") -> actions.add("comment")
+            text == "share" || text == "paylaş" -> actions.add("share")
+            text.startsWith("remix") || text.startsWith("remiks") -> actions.add("remix")
+        }
+        return false
+    }
+    val actionCount get() = actions.size
+}
+
+object Youtube : Adapter {
+    override val packageName = YOUTUBE
+    override val rule = "youtube.shorts"
+    override fun classify(signals: Signals) = with(signals) {
+        when {
+            // Search and recommendations keep Home selected beneath the reel.
+            !watch && reelRoot && reelPage -> Screen.SHORTS
+            homeSelected && homeFeed && shortsTab && !player && !shortsSelected && !watch -> Screen.HOME
+            !homeSelected && !watch && reelRoot && (reelPage || shortsSelected) -> Screen.SHORTS
+            !homeSelected && !watch && (player || shortsSelected) && actionCount >= 3 -> Screen.SHORTS
+            else -> Screen.UNKNOWN
+        }
+    }
+}
+
+class Intervention {
+    private var started: Long? = null
+    private var blocked = false
+    private var checks = 0
+
+    fun reset() {
+        started = null
+        blocked = false
+        checks = 0
+    }
+
+    fun step(screen: Screen, enabled: Boolean, clickable: Boolean, now: Long): Action {
+        if (!enabled || screen == Screen.OTHER_APP) {
+            reset()
+            return Action.STOP
+        }
+        val start = started
+        if (screen == Screen.HOME) {
+            reset()
+            return if (start != null && now - start in 1..1200) Action.COUNT else Action.STOP
+        }
+        if (start != null) {
+            if (now - start >= 1200 || ++checks >= 10) {
+                started = null
+                blocked = true
+                return Action.STOP
+            }
+            return Action.CHECK_AGAIN
+        }
+        if (blocked || screen != Screen.SHORTS || !clickable) return Action.STOP
+        started = now
+        return Action.CLICK_HOME
+    }
+
+    fun failed() {
+        started = null
+        blocked = true
+    }
+}
+
+fun active(saved: Int, current: Int) = current >= 0 && saved == current
+fun countToday(savedDate: String?, today: String, count: Int) =
+    if (savedDate == today) count else 0

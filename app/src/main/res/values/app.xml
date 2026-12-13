@@ -1,0 +1,11 @@
+<resources>
+    <string name="toggle">Shorts’u engelle</string>
+    <string name="open_settings">Erişilebilirlik ayarlarını aç</string>
+    <string name="description">Koruma açıkken YouTube ekran öğelerini inceleyerek Shorts oynatıcısını tanımaya ve Ana Sayfa sekmesine dönmeye çalışır. Ekran içeriğini kaydetmez veya paylaşmaz.</string>
+    <style name="AppTheme" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:colorAccent">#006954</item>
+        <item name="android:windowBackground">#F1F5F2</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+</resources>
