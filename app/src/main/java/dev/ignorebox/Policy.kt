@@ -78,11 +78,13 @@ object Youtube : Adapter {
 class SwipeWindow {
     private var until = 0L
     private var quietAfter = 0L
+    private var readyAt = 0L
     private var window: Int? = null
 
     fun reset() {
         until = 0L
         quietAfter = 0L
+        readyAt = 0L
         window = null
     }
 
@@ -91,7 +93,7 @@ class SwipeWindow {
     }
 
     fun waitForNavigation(id: Int, screen: Screen, reelTime: Boolean, watch: Boolean,
-                          clickable: Boolean, now: Long): Boolean {
+                          clickable: Boolean, now: Long, openingTab: Boolean = false): Boolean {
         if (window != null && window != id) reset()
         if (screen == Screen.HOME || screen == Screen.OTHER_APP || watch) {
             reset()
@@ -100,10 +102,12 @@ class SwipeWindow {
         if (screen == Screen.SHORTS && window == null) {
             window = id
             until = now + 3200
+            // The tab can appear selected before the player is attached.
+            readyAt = if (openingTab) now + 320 else now
         }
         if (window == null || now >= until) return false
         if (screen == Screen.UNKNOWN) return reelTime || now < quietAfter
-        return !clickable || now < quietAfter
+        return !clickable || now < readyAt || now < quietAfter
     }
 }
 

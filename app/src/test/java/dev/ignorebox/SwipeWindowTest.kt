@@ -49,6 +49,18 @@ class SwipeWindowTest {
         assertTrue(waitAt(3199))
         assertFalse(waitAt(3200))
     }
+    @Test fun tabSelectionBeforePlayerDoesNotTriggerAnEarlyClick() {
+        fun hold(t: Long) = gate.waitForNavigation(2, Screen.SHORTS, true, false,
+            true, t, openingTab = true)
+        assertTrue(hold(0))
+        assertTrue(hold(120))
+        gate.scroll(280)
+        assertTrue(hold(360))
+        assertFalse(hold(480))
+        assertFalse(waitAt(600, Screen.HOME))
+        assertTrue(hold(700))
+    }
+
     @Test fun scrollSettlesBeforeClick() {
         gate.scroll(100)
         assertTrue(waitAt(200, Screen.SHORTS, clickable = true))

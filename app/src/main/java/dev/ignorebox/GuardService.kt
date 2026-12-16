@@ -140,7 +140,7 @@ class GuardService : AccessibilityService() {
         val pending = policy.pending
         val again = policy.retrying
         val settling = swipe.waitForNavigation(root.windowId, screen, signals.reelTime,
-            signals.watch, canNavigate, now)
+            signals.watch, canNavigate, now, openingTab = signals.shortsSelected)
         if (!pending && settling) {
             schedule(120)
             return
