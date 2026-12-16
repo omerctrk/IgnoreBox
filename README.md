@@ -4,7 +4,7 @@ IgnoreBox, Android için kişisel bir YouTube Shorts engelleyicisidir. Koruma a�
 
 ## Uyumluluk ve kurulum
 
-Deneysel sürüm 0.1.2, Android 8 ve üzerini hedefler. Galaxy A32 (Android 13), Türkçe YouTube 21.47.483 üzerinde 0.1.1 ile Shorts sekmesi, 0.1.2 ile arama ve ana sayfa önerileri denendi. Bu sürümde koruma varsayılan olarak kapalıdır.
+Deneysel sürüm 0.1.5, Android 8 ve üzerini hedefler. Galaxy A32 (Android 13), Türkçe YouTube 21.47.483 üzerinde 0.1.1 ile Shorts sekmesi, 0.1.2 ile arama ve ana sayfa önerileri denendi. Bu sürümde koruma varsayılan olarak kapalıdır.
 
 YouTube arayüz güncellemeleri algılamayı etkileyebilir. Tabletler ve İngilizce arayüz henüz cihazda doğrulanmadı. Tarayıcıda oynatılan videolar kapsam dışındadır.
 
@@ -33,11 +33,37 @@ Windows PowerShell için `./gradlew` yerine `.\gradlew.bat` kullanın. APK dosya
 - Tek ekran için Android Views ve az sayıdaki yerel ayar için SharedPreferences kullanıldı. Etkinlik telefonun açılış sayısına bağlıdır. Günlük sayaç yerel tarih değişince sıfır görünür. Aynı gün yeniden başlatmada korunur.
 - GuardService yalnızca resmî YouTube olaylarını dinler. Ham metin kaydı, ağ izni, bildirim, koordinat tıklaması ve sistem geri/ana ekran eylemi yok. Son gözlemin özeti servis belleğinde kalır. Bu debug sürümü ekran sınıfını, teknik işaretlerin varlığını ve eylem kodunu Android tanılama günlüğüne yazar.
 - Policy.kt içindeki YouTube işaretleri deneysel adaylardır. reel_watch_fragment_root ile oynatıcı alt öğesi veya seçili Shorts sekmesi aranır. Yedek kural, oynatıcı veya seçili sekme ile üç eylem işareti kullanır. Alt gezinme çubuğunda (pivot_bar) tek tıklanabilir Ana Sayfa hedefi ve Shorts sekmesi gerekir. flagIncludeNotImportantViews ile kapsayıcı öğeler dahil edilir. Arama ve önerilerde Ana Sayfa seçili kalsa da oynatıcı kökü ve sayfası birlikte görülürse sekmeye yeniden dokunulur. Sayım için oynatıcı kaybolmalı, Ana Sayfa seçilmeli ve home_tabs_bar veya youtube_logo görünmelidir. Bu kontrol sesin durduğunu kanıtlamaz.
-- Düğme gizliyse, yorum/paylaşım paneli açıksa veya etiketler farklıysa giriş kaçabilir. Başarısız tıklama veya zaman aşımı sonrası ana sayfa görülene ya da denetim sıfırlanana kadar yeniden tıklanmaz. Instagram uygulanmadı.
+- Düğme gizliyse, yorum/paylaşım paneli açıksa veya etiketler farklıysa giriş kaçabilir. İlk başarısız tıklama veya zaman aşımında 350 ms sonra ekran yeniden değerlendirilir. İkinci başarısızlıktan sonra en az 3 saniye beklenir. Yeni bir olay olmadan döngü başlatılmaz. Instagram uygulanmadı.
+
+## Kaydırma ve tanılama (0.1.5)
+
+Shorts algılandıktan sonra geçici olarak kaybolan sekmeler için en fazla 3,2 saniyelik bir izleme aralığı kullanılır. Kaydırma olayından sonra 180 ms sakinleşme süresi tanınır. Bu aralıkta gerektiğinde ekran ağacı 120 ms sonra yeniden okunur. reel_time_bar ana sayfada da görülebildiği için tek başına tıklama başlatmaz ve ana sayfa doğrulamasını engellemez. Seçili Shorts sekmesiyle birlikte normal video işaretleri yoksa ek algılama sinyali olur. Gezinme çubuğu hiç dönmezse uygulama sistem geri tuşuna basmaz ve engelleme kaçabilir.
+
+**Tanılama ve işlem geçmişi** son 50 sonucu ve temizlemeden itibaren biriken sayaçları cihazda saklar. Tarih, saat, işlem sonucu, tekrar bilgisi ve başarılı müdahalenin süresi kaydedilir. Video adı, bağlantısı veya ekran metni saklanmaz. Kullanıcı isterse raporu sistem dosya seçicisiyle kaydeder. Paylaşmadan önce zaman kayıtlarını gözden geçirin. Tanılama verilerini temizlemek günlük sayacı değiştirmez.
+
+Başarı oranı sonuçlanan tıklama girişimlerine aittir. Tekrarlar ayrı sayılır. Başarılı süreler müdahale kararından doğrulamaya kadar ölçülür. Algılanmayan videolar ve videonun görünür kaldığı toplam süre ölçülmez.
+
+[ADB test kılavuzu](tools/TESTLER.md) hızlı çift dokunma, kaydırma, öneriler, arama ve harici bağlantı girişlerini kapsar. Araç debug derlemesi gerektirir. Testler YouTube geçmişini ve günlük sayacı etkileyebilir.
+
+Galaxy A55 üzerinde 0.1.4 APK dosyası elle yüklenirken Play Protect hassas erişim uyarısı gösterdi. Uyarı alınırsa korumayı açık tutun. [Google inceleme süreci](https://developers.google.com/android/play-protect/warning-dev-guidance) kullanılabilir.
 
 ## Doğrulama
 
-17 JVM testi sentetik verilerle algılama, yanlış tetikleme, iptal, zaman aşımı, yinelenen olay, sayaç ve açılış oturumu mantığını kapsıyor. Test raporu `app/build/reports/tests/testDebugUnitTest/index.html` altında.
+31 JVM testi sentetik verilerle algılama, yanlış tetikleme, iptal, zaman aşımı, yinelenen olay, sayaç ve açılış oturumu mantığını kapsıyor. Test raporu `app/build/reports/tests/testDebugUnitTest/index.html` altında.
+
+### Galaxy A55 cihaz testleri
+
+Türkçe YouTube 21.47.483 üzerinde 0.1.4 sürümünde kaydırma 9/10 sonuçlandı. Ara 0.1.5 derlemelerinde iki doğrulama zaman aşımı görüldü ve başka bir serinin 9. turunda gezinme kaybı tekrarlandı. Son değişiklikte, Shorts sekmesi seçili algılanırsa ilk tıklama için en az 320 ms beklenir. Bu gecikme aşağıdaki müdahale sürelerine dahil değildir.
+
+| Son 0.1.5 doğrulama serisi | Dönüş | Ortalama müdahale |
+| --- | --- | --- |
+| Açılışta yukarı kaydırma | 10/10 | 525 ms |
+| Hızlı çift dokunma | 3/3 | 394 ms |
+| Ana sayfa önerisi | 1/1 | 341 ms |
+| Arama sonucu | 1/1 | 350 ms |
+| Harici ACTION_VIEW bağlantısı | 1/1 | 464 ms |
+
+Seriden önce bir kaydırma denemesinde sayaç arttı ancak ilk ekran okumasında dönüş doğrulanamadı. Daha sonra ana sayfa görüldü. Bu deneme tabloya dahil edilmedi. Test aracı artık gerekirse ekranı ikinci kez okuyor. Son seride sayaç 62’den 78’e çıktı. Cihaz testi hareket komutunu ve dönüşü doğrular, kaydırmayı hangi öğenin aldığını belirleyemez. Bir cihazdaki bu küçük örneklem diğer YouTube sürümlerine genellenemez.
 
 ### Galaxy A32 cihaz testleri
 
