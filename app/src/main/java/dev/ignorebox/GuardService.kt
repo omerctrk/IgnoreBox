@@ -51,6 +51,7 @@ class GuardService : AccessibilityService() {
     private val handler = Handler(Looper.getMainLooper())
     val log by lazy { diagnosticsLog }
     private val policy = Intervention()
+    private val swipe = SwipeWindow()
     private var scheduled = false
     private val check = Runnable {
         scheduled = false
@@ -72,6 +73,7 @@ class GuardService : AccessibilityService() {
         handler.removeCallbacks(check)
         scheduled = false
         policy.reset()
+        swipe.reset()
     }
 
     fun restart() {
@@ -95,6 +97,9 @@ class GuardService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
         if (event.packageName?.toString() != Youtube.packageName || !store.enabled) return
+        if (event.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED) {
+            swipe.scroll(SystemClock.elapsedRealtime())
+        }
         schedule(15)
     }
 
@@ -134,6 +139,12 @@ class GuardService : AccessibilityService() {
         val now = SystemClock.elapsedRealtime()
         val pending = policy.pending
         val again = policy.retrying
+        val settling = swipe.waitForNavigation(root.windowId, screen, signals.reelTime,
+            signals.watch, canNavigate, now)
+        if (!pending && settling) {
+            schedule(120)
+            return
+        }
         val action = policy.step(screen, store.enabled, canNavigate, now)
         if (pending && !policy.pending) {
             log.finish(when {

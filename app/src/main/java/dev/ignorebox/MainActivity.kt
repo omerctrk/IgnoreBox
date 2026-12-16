@@ -34,7 +34,7 @@ class MainActivity : Activity() {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode != 14 || resultCode != RESULT_OK) return
         val uri = data?.data ?: return
-        val report = "IgnoreBox 0.1.4\n${state.text}\n" + log.report()
+        val report = "IgnoreBox ${packageManager.getPackageInfo(packageName, 0).versionName}\n${state.text}\n" + log.report()
         Thread {
             val message = runCatching {
                 checkNotNull(contentResolver.openOutputStream(uri, "wt")).bufferedWriter().use { it.write(report) }
@@ -123,12 +123,12 @@ class MainActivity : Activity() {
             addView(settings, -1, -2)
         }
         val open = Button(this).apply {
-            text = "Tanılama ve işlem geçmişi"
+            setText(R.string.diagnostics_open)
             isAllCaps = false
             setOnClickListener {
                 val show = panel.visibility != View.VISIBLE
                 panel.visibility = if (show) View.VISIBLE else View.GONE
-                text = if (show) "Tanılamayı kapat" else "Tanılama ve işlem geçmişi"
+                setText(if (show) R.string.diagnostics_close else R.string.diagnostics_open)
                 if (show) renderLog()
             }
         }
@@ -139,7 +139,7 @@ class MainActivity : Activity() {
             stats = label("", 16, ink).apply { setLineSpacing(0f, 1.35f) }
             label(Diagnostics.note, 14, muted)
             addView(Button(context).apply {
-                text = "Raporu kaydet (.txt)"
+                setText(R.string.diagnostics_save)
                 isAllCaps = false
                 setOnClickListener {
                     startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
@@ -150,7 +150,7 @@ class MainActivity : Activity() {
                 }
             }, -1, -2)
             addView(Button(context).apply {
-                text = "Tanılama kayıtlarını temizle"
+                setText(R.string.diagnostics_clear)
                 isAllCaps = false
                 setOnClickListener {
                     android.app.AlertDialog.Builder(this@MainActivity)

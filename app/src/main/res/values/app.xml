@@ -8,4 +8,8 @@
         <item name="android:windowBackground">#F1F5F2</item>
         <item name="android:windowLightStatusBar">true</item>
     </style>
+    <string name="diagnostics_open">Tanılama ve işlem geçmişi</string>
+    <string name="diagnostics_close">Tanılamayı kapat</string>
+    <string name="diagnostics_save">Raporu kaydet (.txt)</string>
+    <string name="diagnostics_clear">Tanılama kayıtlarını temizle</string>
 </resources>

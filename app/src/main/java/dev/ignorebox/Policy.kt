@@ -19,6 +19,7 @@ class Signals {
     var shortsTab = false
     var reelRoot = false
     var reelPage = false
+    var reelTime = false
     var player = false
     var watch = false
     private val actions = mutableSetOf<String>()
@@ -26,6 +27,7 @@ class Signals {
     fun add(id: String, label: String, selected: Boolean, inBar: Boolean = false): Boolean {
         val name = id.substringAfterLast('/').lowercase()
         if (name == "home_tabs_bar" || name == "youtube_logo") homeFeed = true
+        if (name == "reel_time_bar") reelTime = true
         if (name == "reel_watch_fragment_root") reelRoot = true
         if (name == "reel_player_page_container" || name == "reel_watch_player" ||
             name == "reel_recycler") reelPage = true
@@ -64,10 +66,44 @@ object Youtube : Adapter {
             // Search and recommendations keep Home selected beneath the reel.
             !watch && reelRoot && reelPage -> Screen.SHORTS
             homeSelected && homeFeed && shortsTab && !player && !shortsSelected && !watch -> Screen.HOME
+            !homeSelected && !watch && reelTime && shortsSelected -> Screen.SHORTS
             !homeSelected && !watch && reelRoot && (reelPage || shortsSelected) -> Screen.SHORTS
             !homeSelected && !watch && (player || shortsSelected) && actionCount >= 3 -> Screen.SHORTS
             else -> Screen.UNKNOWN
         }
+    }
+}
+
+// A swipe can temporarily remove pivot_bar. Never click from a cached snapshot.
+class SwipeWindow {
+    private var until = 0L
+    private var quietAfter = 0L
+    private var window: Int? = null
+
+    fun reset() {
+        until = 0L
+        quietAfter = 0L
+        window = null
+    }
+
+    fun scroll(now: Long) {
+        quietAfter = now + 180
+    }
+
+    fun waitForNavigation(id: Int, screen: Screen, reelTime: Boolean, watch: Boolean,
+                          clickable: Boolean, now: Long): Boolean {
+        if (window != null && window != id) reset()
+        if (screen == Screen.HOME || screen == Screen.OTHER_APP || watch) {
+            reset()
+            return false
+        }
+        if (screen == Screen.SHORTS && window == null) {
+            window = id
+            until = now + 3200
+        }
+        if (window == null || now >= until) return false
+        if (screen == Screen.UNKNOWN) return reelTime || now < quietAfter
+        return !clickable || now < quietAfter
     }
 }
 
