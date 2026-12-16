@@ -73,12 +73,16 @@ object Youtube : Adapter {
 
 class Intervention {
     private var started: Long? = null
-    private var blocked = false
+    private var retryAt = 0L
+    private var retried = false
+    val pending get() = started != null
+    val retrying get() = retried
     private var checks = 0
 
     fun reset() {
         started = null
-        blocked = false
+        retryAt = 0L
+        retried = false
         checks = 0
     }
 
@@ -94,20 +98,28 @@ class Intervention {
         }
         if (start != null) {
             if (now - start >= 1200 || ++checks >= 10) {
-                started = null
-                blocked = true
-                return Action.STOP
+                return failed(now)
             }
             return Action.CHECK_AGAIN
         }
-        if (blocked || screen != Screen.SHORTS || !clickable) return Action.STOP
+        if (now < retryAt || screen != Screen.SHORTS || !clickable) return Action.STOP
+        checks = 0
         started = now
         return Action.CLICK_HOME
     }
 
-    fun failed() {
+    fun nextDelay(now: Long) = (retryAt - now).coerceAtLeast(110L)
+
+    fun failed(now: Long): Action {
         started = null
-        blocked = true
+        if (retried) {
+            retryAt = now + 3000
+            retried = false
+            return Action.STOP
+        }
+        retried = true
+        retryAt = now + 350
+        return Action.CHECK_AGAIN
     }
 }
 

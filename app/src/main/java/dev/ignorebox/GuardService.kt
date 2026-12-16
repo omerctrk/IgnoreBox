@@ -11,6 +11,14 @@ import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import java.time.LocalDate
 
+val Context.diagnosticsLog: Diagnostics
+    get() {
+        val prefs = getSharedPreferences("diagnostics", Context.MODE_PRIVATE)
+        return Diagnostics(prefs.getString("records", "").orEmpty()) {
+            prefs.edit().putString("records", it).apply()
+        }
+    }
+
 class Store(context: Context) {
     private val prefs = context.getSharedPreferences("guard", Context.MODE_PRIVATE)
     private val boot = runCatching {
@@ -41,6 +49,7 @@ class GuardService : AccessibilityService() {
     }
     private val store by lazy { Store(this) }
     private val handler = Handler(Looper.getMainLooper())
+    val log by lazy { diagnosticsLog }
     private val policy = Intervention()
     private var scheduled = false
     private val check = Runnable {
@@ -59,6 +68,7 @@ class GuardService : AccessibilityService() {
     }
 
     private fun cancel() {
+        log.finish(ResultCode.CANCEL, SystemClock.elapsedRealtime())
         handler.removeCallbacks(check)
         scheduled = false
         policy.reset()
@@ -85,7 +95,7 @@ class GuardService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
         if (event.packageName?.toString() != Youtube.packageName || !store.enabled) return
-        schedule(45)
+        schedule(15)
     }
 
     private fun current() = rootInActiveWindow?.takeIf { it.packageName?.toString() == YOUTUBE }
@@ -121,7 +131,24 @@ class GuardService : AccessibilityService() {
         visit(root, null, 0)
         val screen = Youtube.classify(signals)
         val canNavigate = target != null && !ambiguous && signals.shortsTab
-        val action = policy.step(screen, store.enabled, canNavigate, SystemClock.elapsedRealtime())
+        val now = SystemClock.elapsedRealtime()
+        val pending = policy.pending
+        val again = policy.retrying
+        val action = policy.step(screen, store.enabled, canNavigate, now)
+        if (pending && !policy.pending) {
+            log.finish(when {
+                action == Action.COUNT -> ResultCode.OK
+                screen == Screen.HOME -> ResultCode.CANCEL
+                else -> ResultCode.TIMEOUT
+            }, now)
+        } else if (!pending) {
+            log.observe(screen, when {
+                ambiguous -> ResultCode.AMBIGUOUS
+                target == null -> ResultCode.MISSING
+                !signals.shortsTab -> ResultCode.NO_TAB
+                else -> null
+            }, now)
+        }
         val summary = "$screen nav=$canNavigate root=${signals.reelRoot} tab=${signals.shortsTab} action=$action"
         if (summary != lastSummary) {
             android.util.Log.d("IgnoreBoxGuard", summary)
@@ -131,30 +158,36 @@ class GuardService : AccessibilityService() {
         detail = "Shorts seçimi ${flag(signals.shortsSelected)} · Oynatıcı ${flag(signals.player)} · Eylem ${signals.actionCount} · Ana sayfa düğmesi ${flag(canNavigate)}"
         when (action) {
             Action.CLICK_HOME -> {
-                val button = target ?: return cancel()
-                val label = homeLabel ?: return cancel()
+                log.begin(now, again)
+                fun stale() {
+                    log.finish(ResultCode.STALE, SystemClock.elapsedRealtime())
+                    cancel()
+                }
+                val button = target ?: return stale()
+                val label = homeLabel ?: return stale()
                 if (!label.refresh() || !label.isVisibleToUser ||
                     !button.refresh() || !button.isVisibleToUser || !button.isEnabled || !button.isClickable ||
-                    button.packageName?.toString() != YOUTUBE) return cancel()
+                    button.packageName?.toString() != YOUTUBE) return stale()
                 val fresh = Signals()
                 fresh.add("", label.text?.toString().orEmpty(), false, true)
                 fresh.add("", label.contentDescription?.toString().orEmpty(), false, true)
-                val activeRoot = current() ?: return cancel()
+                val activeRoot = current() ?: return stale()
                 if (!fresh.home || !store.enabled || activeRoot.windowId != root.windowId)
-                    return cancel()
+                    return stale()
                 if ((button.isSelected || label.isSelected) &&
                     (!signals.reelPage || activeRoot.findAccessibilityNodeInfosByViewId(
-                        "$YOUTUBE:id/reel_watch_fragment_root").none { it.isVisibleToUser })) return cancel()
+                        "$YOUTUBE:id/reel_watch_fragment_root").none { it.isVisibleToUser })) return stale()
                 if (!button.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
-                    android.util.Log.d("IgnoreBoxGuard", "click failed")
-                    return policy.failed()
+                    log.finish(ResultCode.FAILED, SystemClock.elapsedRealtime())
+                    if (policy.failed(SystemClock.elapsedRealtime()) == Action.CHECK_AGAIN) schedule(350)
+                    return
                 }
             }
             Action.CHECK_AGAIN -> Unit
             Action.COUNT -> return store.increment()
             Action.STOP -> return
         }
-        schedule(110)
+        schedule(policy.nextDelay(SystemClock.elapsedRealtime()))
     }
     private var lastSummary = ""
 }

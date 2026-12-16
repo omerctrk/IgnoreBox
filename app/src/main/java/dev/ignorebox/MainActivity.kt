@@ -18,6 +18,31 @@ class MainActivity : Activity() {
     private lateinit var number: TextView
     private lateinit var diagnostics: TextView
     private lateinit var settings: Button
+    private lateinit var panel: LinearLayout
+    private lateinit var stats: TextView
+    private lateinit var history: TextView
+    private val log get() = GuardService.connected?.log ?: diagnosticsLog
+
+    private fun renderLog() {
+        val data = log
+        stats.text = data.summary()
+        history.text = data.history()
+    }
+
+    @Deprecated("Android document picker")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != 14 || resultCode != RESULT_OK) return
+        val uri = data?.data ?: return
+        val report = "IgnoreBox 0.1.4\n${state.text}\n" + log.report()
+        Thread {
+            val message = runCatching {
+                checkNotNull(contentResolver.openOutputStream(uri, "wt")).bufferedWriter().use { it.write(report) }
+                "Rapor kaydedildi"
+            }.getOrDefault("Rapor kaydedilemedi")
+            runOnUiThread { Toast.makeText(applicationContext, message, Toast.LENGTH_LONG).show() }
+        }.start()
+    }
     private val refresh = object : Runnable {
         override fun run() {
             val service = GuardService.connected
@@ -97,6 +122,46 @@ class MainActivity : Activity() {
             }
             addView(settings, -1, -2)
         }
+        val open = Button(this).apply {
+            text = "Tanılama ve işlem geçmişi"
+            isAllCaps = false
+            setOnClickListener {
+                val show = panel.visibility != View.VISIBLE
+                panel.visibility = if (show) View.VISIBLE else View.GONE
+                text = if (show) "Tanılamayı kapat" else "Tanılama ve işlem geçmişi"
+                if (show) renderLog()
+            }
+        }
+        body.addView(open, -1, -2)
+        panel = body.card("#FFFFFF").apply {
+            visibility = View.GONE
+            label("Tanılama", 23, ink, true)
+            stats = label("", 16, ink).apply { setLineSpacing(0f, 1.35f) }
+            label(Diagnostics.note, 14, muted)
+            addView(Button(context).apply {
+                text = "Raporu kaydet (.txt)"
+                isAllCaps = false
+                setOnClickListener {
+                    startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                        addCategory(Intent.CATEGORY_OPENABLE)
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_TITLE, "IgnoreBox-tanilama.txt")
+                    }, 14)
+                }
+            }, -1, -2)
+            addView(Button(context).apply {
+                text = "Tanılama kayıtlarını temizle"
+                isAllCaps = false
+                setOnClickListener {
+                    android.app.AlertDialog.Builder(this@MainActivity)
+                        .setMessage("Tanılama geçmişi ve istatistikleri silinsin mi? Günlük sayaç korunur.")
+                        .setNegativeButton("Vazgeç", null)
+                        .setPositiveButton("Temizle") { _, _ -> log.clear(); renderLog() }.show()
+                }
+            }, -1, -2)
+            label("Son 50 işlem", 18, ink, true)
+            history = label("", 14, muted).apply { setLineSpacing(0f, 1.5f) }
+        }
         body.label("Erişilebilirlik izni", 16, ink, true).setPadding(0, dp(24), 0, dp(6))
         body.label(getString(R.string.description), 14, muted)
         body.label("Prototip · Son YouTube gözlemi", 14, ink, true).setPadding(0, dp(20), 0, 0)
@@ -109,6 +174,7 @@ class MainActivity : Activity() {
     }
     override fun onResume() {
         super.onResume()
+        if (panel.visibility == View.VISIBLE) renderLog()
         update()
     }
     override fun onPause() {

@@ -77,20 +77,36 @@ class PolicyTest {
         step(Screen.OTHER_APP, 50)
         assertEquals(Action.STOP, step(Screen.HOME, 100))
     }
-    @Test fun timeoutCannotCountOrRepeat() {
+    @Test fun timeoutCannotCountOrRepeatImmediately() {
         step(Screen.SHORTS)
-        assertEquals(Action.STOP, step(Screen.SHORTS, 1300))
+        assertEquals(Action.CHECK_AGAIN, step(Screen.SHORTS, 1300))
         assertEquals(Action.STOP, step(Screen.SHORTS, 1400))
         assertEquals(Action.STOP, step(Screen.HOME, 1500))
     }
     @Test fun failedClickDoesNotCount() {
         step(Screen.SHORTS)
-        policy.failed()
+        policy.failed(0)
         assertEquals(Action.STOP, step(Screen.HOME, 200))
     }
     @Test fun noButtonNoAction() {
         assertEquals(Action.STOP, step(Screen.SHORTS, clickable = false))
         assertEquals(Action.STOP, step(Screen.HOME, 200))
+    }
+    @Test fun timeoutRecoversWithoutHome() {
+        step(Screen.SHORTS)
+        assertEquals(Action.CHECK_AGAIN, step(Screen.SHORTS, 1200))
+        assertEquals(Action.STOP, step(Screen.UNKNOWN, 1300))
+        assertEquals(Action.CLICK_HOME, step(Screen.SHORTS, 1550))
+        assertEquals(Action.COUNT, step(Screen.HOME, 1800))
+    }
+    @Test fun failedClicksHaveBoundedRetry() {
+        step(Screen.SHORTS)
+        assertEquals(Action.CHECK_AGAIN, policy.failed(10))
+        assertEquals(Action.STOP, step(Screen.SHORTS, 20))
+        assertEquals(Action.CLICK_HOME, step(Screen.SHORTS, 360))
+        assertEquals(Action.STOP, policy.failed(370))
+        assertEquals(Action.STOP, step(Screen.SHORTS, 500))
+        assertEquals(Action.CLICK_HOME, step(Screen.SHORTS, 3400))
     }
     @Test fun bootSession() {
         assertTrue(active(15, 15))
