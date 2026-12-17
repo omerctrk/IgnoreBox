@@ -22,7 +22,7 @@ Seçili Shorts sekmesi algılandığında ilk müdahale için en az 320 ms bekle
 
 ## Nasıl doğruladık?
 
-[Derleme ve kurulum](../../README.md#derleme) adımlarından sonra proje kökünde çalıştırılabilecek kontroller aşağıda.
+[Derleme](../../README.md#derleme) ve [telefona kurulum](../../README.md#telefona-kurulum) adımlarından sonra proje kökünde çalıştırılabilecek kontroller aşağıda.
 
 ```powershell
 .\gradlew.bat assembleDebug testDebugUnitTest lintDebug
