@@ -2,6 +2,8 @@
 
 IgnoreBox, Android için kişisel bir YouTube Shorts engelleyicisidir. Koruma açıkken resmî YouTube uygulamasında Shorts oynatıcısını algılar ve YouTube ana sayfasına döner. Günlük engelleme sayısını yalnızca IgnoreBox içinde gösterir.
 
+[0.1.5 geliştirme notları](docs/0.1.5/README.md) kaydırma hatasının nedenini, 0.1.2’den bu yana yapılan değişiklikleri ve Galaxy A55 test sonuçlarını açıklıyor.
+
 ## Uyumluluk ve kurulum
 
 Deneysel sürüm 0.1.5, Android 8 ve üzerini hedefler. Galaxy A32 (Android 13), Türkçe YouTube 21.47.483 üzerinde 0.1.1 ile Shorts sekmesi, 0.1.2 ile arama ve ana sayfa önerileri denendi. Bu sürümde koruma varsayılan olarak kapalıdır.
